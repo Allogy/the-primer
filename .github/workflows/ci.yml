@@ -1,0 +1,40 @@
+name: Python checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.5'
+          python-version: '3.13'
+      - run: uv sync --locked --dev
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync pytest -q
+
+  trivy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check dependencies, secrets and configuration with Trivy 0.74.0
+        # Keep the baseline visible while existing dependency findings are reviewed.
+        run: |
+          docker run --rm --volume "$PWD:/src:ro" --workdir /src \
+            aquasec/trivy@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969 \
+            fs --scanners vuln,secret,misconfig --skip-dirs .git \
+            --severity HIGH,CRITICAL --exit-code 0 .
